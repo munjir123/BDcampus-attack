@@ -4,6 +4,9 @@ import type { Profile } from '@campus/shared';
 import { Heading, Meter, RewardLine, useBusy } from '../components/ui';
 import { api, get, post, setToken } from '../lib/api';
 import { play } from '../lib/audio';
+import { ask } from '../components/Ask';
+import { BROWSER, TILES } from '../lib/edition';
+import { saves } from '../lib/transport';
 import { fail, logout, saveSettings, select, toast, useGame } from '../lib/store';
 import { AVATAR, fmt, RES_UI } from '../lib/theme';
 
@@ -21,10 +24,11 @@ export function SettingsPanel() {
         <Toggle label="Mute everything" on={s.muted} set={(muted) => saveSettings({ muted })} /><Toggle label="Background music" on={s.musicOn} set={(musicOn) => saveSettings({ musicOn })} />
         <Volume label="Music volume" v={s.musicVolume} off={s.muted || !s.musicOn} set={(musicVolume) => saveSettings({ musicVolume })} /><Volume label="Effects volume" v={s.sfxVolume} off={s.muted} set={(sfxVolume) => saveSettings({ sfxVolume })} /></div>
       <Heading>Map and battles</Heading><div className="card divide-y divide-line/60 px-4">
-        <Toggle label="Street map" sub="OpenStreetMap detail under the territories. Needs internet access." on={s.tiles} set={(tiles) => saveSettings({ tiles })} /><Toggle label="Battle screen" sub="Show a full-screen battle for your own attacks. Turn it off for faster play." on={s.battleScreen === 'full'} set={(v) => saveSettings({ battleScreen: v ? 'full' : 'quick' })} />
+        {TILES && <Toggle label="Street map" sub="OpenStreetMap detail under the territories. Needs internet access." on={s.tiles} set={(tiles) => saveSettings({ tiles })} />}<Toggle label="Battle screen" sub="Show a full-screen battle for your own attacks. Turn it off for faster play." on={s.battleScreen === 'full'} set={(v) => saveSettings({ battleScreen: v ? 'full' : 'quick' })} />
         <Toggle label="Reduce motion" sub="Turns off shaking, pulsing and sliding" on={s.reducedMotion} set={(reducedMotion) => saveSettings({ reducedMotion })} /></div>
-      <Heading>Password</Heading><form className="card grid gap-3 p-4" onSubmit={change}><label className="grid gap-1.5 text-sm text-mute">Current password<input className="field" type="password" name="current" required autoComplete="current-password" /></label><label className="grid gap-1.5 text-sm text-mute">New password<input className="field" type="password" name="next" required minLength={8} autoComplete="new-password" /></label><button className="btn justify-self-start" disabled={busy}>Change password</button></form>
-      <button className="btn ghost mt-6" onClick={() => void logout()}><LogOut size={16} />Sign out</button>
+      {!BROWSER && <><Heading>Password</Heading><form className="card grid gap-3 p-4" onSubmit={change}><label className="grid gap-1.5 text-sm text-mute">Current password<input className="field" type="password" name="current" required autoComplete="current-password" /></label><label className="grid gap-1.5 text-sm text-mute">New password<input className="field" type="password" name="next" required minLength={8} autoComplete="new-password" /></label><button className="btn justify-self-start" disabled={busy}>Change password</button></form>
+      </>}{BROWSER ? <><Heading sub={saves ? 'Your progress is saved in this browser only.' : 'Progress cannot be saved here, so it ends when you close the page.'}>Your commander</Heading><button className="btn ghost" onClick={async () => { if (await ask('Start over as a new commander? You cannot return to this one.', 'Start over')) void logout(); }}>Start over</button></>
+        : <button className="btn ghost mt-6" onClick={() => void logout()}><LogOut size={16} />Sign out</button>}
     </div>
   );
 }

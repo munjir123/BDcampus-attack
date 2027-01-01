@@ -5,6 +5,20 @@ network of 141 universities, defend what you take, and control the country. It i
 "attack" is a move in the game, and nothing touches a real system. The game is not affiliated with any
 university.
 
+## Play online
+
+The **browser edition** is the whole game as a static website, with no server and no account: the same
+rules, AI, campaign, missions, badges and leaderboard run inside the page, on an embedded database.
+Progress is saved in the player's own browser. It leaves out what needs a shared server: live
+multiplayer and the admin dashboard.
+
+```bash
+npm run build:browser
+```
+
+Put the `client/dist-browser` folder on any static host over HTTPS. All paths are relative, so a
+subfolder such as GitHub Pages works. The first visit downloads about 20 MB, or about 7 MB from a host that compresses files.
+
 ## Play it in two commands
 
 You need **Node.js 22.12 or newer**. You do not need to install a database.
@@ -54,6 +68,8 @@ Full rules and numbers: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 |---|---|
 | `npm run dev` | Server on :4000 and client on :5173, both with live reload |
 | `npm run build` | Production build of client and server |
+| `npm run build:browser` | The browser edition, as static files in `client/dist-browser` |
+| `npm run dev:browser -w client` | The browser edition on :5174 with live reload |
 | `npm start` | Runs the production build; the server also serves the client |
 | `npm run migrate` | Applies database migrations (also runs at every start) |
 | `npm run seed` | Adds missing universities, missions and sample accounts |

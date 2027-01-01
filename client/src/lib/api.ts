@@ -1,4 +1,6 @@
 import type { Profile } from '@campus/shared';
+import { BROWSER } from './edition';
+import { request } from './transport';
 
 export class ApiError extends Error { constructor(public status: number, public code: string, message: string) { super(message); } }
 
@@ -8,12 +10,10 @@ export const getToken = () => token;
 export const setToken = (t: string | null) => { token = t; };
 
 async function raw(method: string, path: string, body?: unknown) {
-  let r: Response;
-  try {
-    r = await fetch(`/api${path}`, { method, credentials: 'include', headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }) }, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch { throw new ApiError(0, 'offline', 'Cannot reach the game server. Check your connection.'); }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, data.code ?? 'error', data.error ?? 'The server did not answer. Try again.');
+  let r: Awaited<ReturnType<typeof request>>;
+  try { r = await request(method, path, body, token); } catch (e) { throw new ApiError(0, 'offline', (e as Error).message?.startsWith('Campus Attack') ? (e as Error).message : BROWSER ? 'The game could not load. Check your connection.' : 'Cannot reach the game server. Check your connection.'); }
+  const { status, data } = r;
+  if (status < 200 || status > 299) throw new ApiError(status, data.code ?? 'error', data.error ?? 'The server did not answer. Try again.');
   return data;
 }
 

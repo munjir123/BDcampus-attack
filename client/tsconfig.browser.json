@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "node"], "esModuleInterop": true, "noUnusedLocals": false },
+  "include": ["browser", "vite.browser.config.ts"]
+}

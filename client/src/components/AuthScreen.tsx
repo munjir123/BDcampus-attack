@@ -2,6 +2,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import { PLAYER_COLORS } from '@campus/shared';
 import { authenticate, useGame } from '../lib/store';
+import { BROWSER } from '../lib/edition';
+import { saves } from '../lib/transport';
 import { countryRings } from '../map/territory';
 import { Logo } from './Logo';
 import { useBusy } from './ui';
@@ -21,12 +23,13 @@ function NetworkArt() {
 }
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<'login' | 'register'>('login'), [error, setError] = useState(''), [busy, run] = useBusy();
+  const [mode, setMode] = useState<'login' | 'register'>(BROWSER ? 'register' : 'login'), [error, setError] = useState(''), [busy, run] = useBusy();
   const unis = useGame((s) => s.unis), sorted = useMemo(() => [...unis].sort((a, b) => a.name.localeCompare(b.name)), [unis]);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     if (!f.homeUniversityId) delete f.homeUniversityId;
+    if (BROWSER) { const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; f.email = `${id}@browser.local`; f.password = `local-1-${id}`; }
     setError('');
     void run(() => authenticate(mode, f).catch((x: Error) => setError(x.message)));
   };
@@ -41,12 +44,12 @@ export function AuthScreen() {
           <form onSubmit={submit} className="glass grid gap-4 p-5" key={mode}>
             <h1 className="text-xl font-semibold">{mode === 'login' ? 'Sign in' : 'Create your commander'}</h1>
             {mode === 'register' && <label className={label}>Commander name<input className="field" name="username" required minLength={3} maxLength={20} autoComplete="nickname" autoFocus /></label>}
-            <label className={label}>Email<input className="field" name="email" type="email" required autoComplete="email" /></label>
+            {!BROWSER && <><label className={label}>Email<input className="field" name="email" type="email" required autoComplete="email" /></label>
             <label className={label}>Password<input className="field" name="password" type="password" required minLength={mode === 'register' ? 8 : 1} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />{mode === 'register' && <span>At least 8 characters, with a letter and a number</span>}</label>
-            {mode === 'register' && <label className={label}>Home campus<select className="field" name="homeUniversityId" defaultValue=""><option value="">Choose later on the map</option>{sorted.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>}
+            </>}{mode === 'register' && <label className={label}>Home campus<select className="field" name="homeUniversityId" defaultValue=""><option value="">Choose later on the map</option>{sorted.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>}
             {error && <p role="alert" className="rounded-lg border border-danger/50 bg-danger/15 px-3 py-2 text-sm">{error}</p>}
-            <button className="btn w-full text-lg" disabled={busy}>{busy ? 'Connecting…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-            <button type="button" className="text-sm text-sky-300 hover:text-white" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>{mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>
+            <button className="btn w-full text-lg" disabled={busy}>{busy ? 'Connecting…' : mode === 'login' ? 'Sign in' : BROWSER ? 'Start playing' : 'Create account'}</button>
+            {BROWSER ? <p className="text-sm text-mute">{saves ? 'No account needed. Your progress is saved in this browser.' : 'No account needed. Progress cannot be saved here, so it ends when you close the page.'}</p> : <button type="button" className="text-sm text-sky-300 hover:text-white" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>{mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>}
           </form>
           <p className="mt-4 text-sm text-mute">Campus Attack is a fictional strategy game. Every attack is a virtual game move. It is not affiliated with any university.</p>
         </div>

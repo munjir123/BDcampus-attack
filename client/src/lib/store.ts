@@ -6,7 +6,10 @@ import {
 import { api, get, post, refresh, setToken } from './api';
 import { configureAudio, play, playAttack } from './audio';
 import { closeSocket, emit, openSocket } from './socket';
+import { BROWSER } from './edition';
+import { session, store as storage } from './storage';
 
+const ADMIN = !BROWSER && location.pathname.startsWith('/admin');
 export type PanelId = 'home' | 'attack' | 'defense' | 'upgrades' | 'missions' | 'leaderboard' | 'inventory' | 'settings' | 'multiplayer' | 'activity' | 'profile';
 export interface Toast { id: number; kind: string; title: string; body?: string; icon?: string }
 export interface Settings { muted: boolean; musicOn: boolean; musicVolume: number; sfxVolume: number; tiles: boolean; battleScreen: 'full' | 'quick'; reducedMotion: boolean }
@@ -15,6 +18,8 @@ export interface Filters { division: Division | null; type: UniversityType | nul
 
 interface Game {
   phase: 'loading' | 'offline' | 'guest' | 'ready';
+  /** Why the game could not start, for the offline screen. */
+  problem: string;
   online: boolean;
   profile: Profile | null;
   unis: University[];
@@ -41,9 +46,9 @@ interface Game {
 }
 
 export const useGame = create<Game>(() => ({
-  phase: 'loading', online: false, profile: null, unis: [], byId: new Map(), config: null, avatars: [], match: null, clockAt: 0, events: [], battles: [], selected: null, panel: null,
+  phase: 'loading', problem: '', online: false, profile: null, unis: [], byId: new Map(), config: null, avatars: [], match: null, clockAt: 0, events: [], battles: [], selected: null, panel: null,
   filters: { division: null, type: null, owner: 'all' }, battle: null, quiz: null, reward: null, lobby: { status: 'idle', online: 0 }, toasts: [],
-  settings: { ...DEFAULTS, ...JSON.parse(localStorage.getItem('ca-settings') ?? '{}') }, focus: { uid: null, n: 0 }, sidebar: false, missionsVersion: 0,
+  settings: { ...DEFAULTS, ...JSON.parse(storage.get('ca-settings') ?? '{}') }, focus: { uid: null, n: 0 }, sidebar: false, missionsVersion: 0,
 }));
 const set = useGame.setState, state = useGame.getState;
 
@@ -68,7 +73,7 @@ export const hpOf = (m: MatchView, uid: string) => ({ hp: m.campuses[uid].hp, ma
 export function saveSettings(p: Partial<Settings>) {
   const settings = { ...state().settings, ...p };
   set({ settings });
-  localStorage.setItem('ca-settings', JSON.stringify(settings));
+  storage.set('ca-settings', JSON.stringify(settings));
   configureAudio(settings);
   if (state().profile) void api('PATCH', '/me', { settings }).catch(() => undefined);
 }
@@ -81,7 +86,7 @@ export async function boot() {
     await loadWorld();
     const profile = await refresh();
     if (profile) await enter(profile); else set({ phase: 'guest' });
-  } catch { set({ phase: 'offline' }); }
+  } catch (e) { set({ phase: 'offline', problem: (e as Error).message }); }
 }
 export async function loadWorld() {
   const b = await get<{ universities: University[]; config: GameConfig; avatars: string[] }>('/bootstrap');
@@ -95,15 +100,15 @@ export async function authenticate(kind: 'login' | 'register', body: object) {
 async function enter(profile: Profile) {
   const settings = { ...state().settings, ...(profile.settings as Partial<Settings>) };
   configureAudio(settings);
-  set({ phase: 'ready', profile, settings, panel: location.pathname.startsWith('/admin') ? null : 'home' });
-  if (!location.pathname.startsWith('/admin')) openSocket({ onPatch, onReady });
+  set({ phase: 'ready', profile, settings, panel: ADMIN ? null : 'home' });
+  if (!ADMIN) openSocket({ onPatch, onReady });
 }
 export async function logout() {
   await post('/auth/logout').catch(() => undefined);
   signedOut();
 }
 function signedOut() {
-  closeSocket(); setToken(null); sessionStorage.removeItem('ca-match');
+  closeSocket(); setToken(null); session.remove('ca-match');
   set({ phase: 'guest', profile: null, match: null, panel: null, selected: null, battle: null, quiz: null, reward: null, lobby: { status: 'idle', online: 0 }, online: false });
 }
 export const reloadProfile = async () => { try { set({ profile: await get<Profile>('/me') }); } catch { /* next change retries */ } };
@@ -112,15 +117,15 @@ export const reloadProfile = async () => { try { set({ profile: await get<Profil
 /** Runs on every (re)connection: rejoins the open match so a dropped connection heals itself. */
 async function onReady() {
   set({ online: true });
-  const m = state().match, saved = sessionStorage.getItem('ca-match');
+  const m = state().match, saved = session.get('ca-match');
   if (m) await joinMatch(m.id, false);
   else if (saved) await joinMatch(saved); // page reload during a match
 }
 export async function joinMatch(id: string, intro = true) {
   const r = await emit<{ ok: boolean; view?: MatchView; error?: string }>('match:join', id);
-  if (!r.ok || !r.view) { sessionStorage.removeItem('ca-match'); set({ match: null }); return fail(new Error(r.error ?? 'Could not open the match.')); }
+  if (!r.ok || !r.view) { session.remove('ca-match'); set({ match: null }); return fail(new Error(r.error ?? 'Could not open the match.')); }
   const view = r.view;
-  sessionStorage.setItem('ca-match', id);
+  session.set('ca-match', id);
   const recent = await get<{ report: BattleReport }[]>(`/matches/${id}/battles`).catch(() => []);
   set((s) => ({
     match: view, clockAt: performance.now(), battles: recent.map((x) => x.report).slice(0, 30), quiz: view.quiz ? { ...view.quiz, deadline: Date.now() + view.quiz.msLeft } : null,
@@ -128,7 +133,7 @@ export async function joinMatch(id: string, intro = true) {
   }));
 }
 export async function startSolo(body: object) { const { id } = await post<{ id: string }>('/matches', body); await joinMatch(id); }
-export function leaveMatch() { sessionStorage.removeItem('ca-match'); void emit('match:leave').catch(() => undefined); set({ match: null, battle: null, quiz: null, reward: null, selected: null, panel: 'home', events: [], battles: [] }); }
+export function leaveMatch() { session.remove('ca-match'); void emit('match:leave').catch(() => undefined); set({ match: null, battle: null, quiz: null, reward: null, selected: null, panel: 'home', events: [], battles: [] }); }
 export async function forfeitMatch(id: string) { await post(`/matches/${id}/forfeit`); }
 
 const fxListeners = new Set<(b: BattleReport) => void>();

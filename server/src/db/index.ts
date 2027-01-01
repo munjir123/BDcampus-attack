@@ -4,28 +4,13 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { env } from '../lib/env';
 import { SERVER_ROOT } from '../lib/paths';
+import { applyMigrations, fromPglite, PGLITE_PARSERS, wrap, type Database } from './core';
+
+export type { Database, Db } from './core';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export interface Db {
-  query<T = any>(sql: string, params?: unknown[]): Promise<T[]>;
-  one<T = any>(sql: string, params?: unknown[]): Promise<T | null>;
-}
-export interface Database extends Db {
-  kind: 'postgres' | 'pglite';
-  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
-  exec(sql: string): Promise<void>;
-  close(): Promise<void>;
-}
-
-const wrap = (run: (sql: string, params: unknown[]) => Promise<{ rows: any[] }>): Db => ({
-  query: async (sql, params = []) => (await run(sql, params)).rows,
-  one: async (sql, params = []) => (await run(sql, params)).rows[0] ?? null,
-});
-
-// BIGINT and NUMERIC come back as strings from node-postgres; every value here fits a JS number.
-pg.types.setTypeParser(20, Number);
-pg.types.setTypeParser(1700, Number);
-pg.types.setTypeParser(1082, (v) => v);
+// node-postgres returns BIGINT and NUMERIC as strings by default.
+for (const [oid, parse] of Object.entries(PGLITE_PARSERS)) pg.types.setTypeParser(Number(oid), parse as (v: string) => unknown);
 
 /** PostgreSQL when DATABASE_URL is set, otherwise an embedded PostgreSQL (PGlite). Same SQL for both. */
 export async function openDatabase(url = env.databaseUrl, dir = env.dataDir): Promise<Database> {
@@ -43,23 +28,11 @@ export async function openDatabase(url = env.databaseUrl, dir = env.dataDir): Pr
     };
   }
   if (dir) mkdirSync(dir, { recursive: true });
-  const lite = await PGlite.create({ dataDir: dir ?? undefined, parsers: { 20: Number, 1700: Number, 1082: (v: string) => v } });
-  return {
-    kind: 'pglite', ...wrap((s, p) => lite.query(s, p as any[])),
-    exec: async (s) => { await lite.exec(s); }, close: () => lite.close(),
-    tx: (fn) => lite.transaction((t) => fn(wrap((s, p) => t.query(s, p as any[])))) as Promise<any>,
-  };
+  return fromPglite(await PGlite.create({ dataDir: dir ?? undefined, parsers: PGLITE_PARSERS }));
 }
 
-/** Applies every migration in src/db/migrations that has not run yet, in file order. */
-export async function migrate(db: Database): Promise<string[]> {
-  await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-  const done = new Set((await db.query<{ name: string }>('SELECT name FROM schema_migrations')).map((r) => r.name));
-  const dir = resolve(SERVER_ROOT, 'src/db/migrations'), ran: string[] = [];
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
-    if (done.has(f)) continue;
-    await db.exec(`BEGIN;\n${readFileSync(resolve(dir, f), 'utf8')}\nINSERT INTO schema_migrations (name) VALUES ('${f}');\nCOMMIT;`);
-    ran.push(f);
-  }
-  return ran;
+/** Applies every file in src/db/migrations that has not run yet. */
+export function migrate(db: Database): Promise<string[]> {
+  const dir = resolve(SERVER_ROOT, 'src/db/migrations');
+  return applyMigrations(db, readdirSync(dir).filter((f) => f.endsWith('.sql')).map((name) => ({ name, sql: readFileSync(resolve(dir, name), 'utf8') })));
 }

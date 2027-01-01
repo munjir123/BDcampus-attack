@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Activity, Backpack, Bell, ChevronDown, ChevronUp, Crosshair, Gauge, Home, LogOut, Map as MapIcon, Menu, Settings as Cog, ShieldCheck, Swords, Target, Trophy, WifiOff, Wrench, X, type LucideIcon } from 'lucide-react';
 import { MapView } from '../map/MapView';
 import { get, post } from '../lib/api';
+import { BROWSER } from '../lib/edition';
 import { logout, openPanel, select, useGame, type PanelId } from '../lib/store';
 import { ago, AVATAR, fmt, MODE_NAME, RES_UI, time } from '../lib/theme';
 import { PanelHost } from '../panels/PanelHost';
@@ -53,7 +54,7 @@ function Sidebar() {
           </button>))}
         {admin && <a href="/admin" className="flex min-h-[42px] items-center gap-3 rounded-lg px-3 text-gold hover:bg-white/5"><Gauge size={18} />Admin dashboard</a>}
       </nav>
-      <button onClick={() => void logout()} className="mt-auto flex min-h-[42px] items-center gap-3 rounded-lg px-3 text-mute hover:text-white"><LogOut size={18} />Sign out</button>
+      {!BROWSER && <button onClick={() => void logout()} className="mt-auto flex min-h-[42px] items-center gap-3 rounded-lg px-3 text-mute hover:text-white"><LogOut size={18} />Sign out</button>}
     </div>
   );
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Copy, Crown, Radio, Users } from 'lucide-react';
 import { DIFFICULTY, type Difficulty, type Division, type LobbyState, type Scope } from '@campus/shared';
 import { Heading, useBusy } from '../components/ui';
-import { fail, toast, useGame } from '../lib/store';
+import { BROWSER } from '../lib/edition';
+import { fail, openPanel, toast, useGame } from '../lib/store';
 import { emit } from '../lib/socket';
 import { time } from '../lib/theme';
 import { DivisionPicker } from './Home';
@@ -15,6 +16,8 @@ export function Multiplayer() {
   useEffect(() => { if (online) void call('lobby:get'); }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   const scope: Scope = area === 'division' ? { kind: 'division', division } : { kind: area }, setup = { size, scope, home: p?.homeUniversityId, fillAi };
   const info = <p className="mb-5 flex flex-wrap gap-x-5 gap-y-1 text-sm text-mute"><span className="inline-flex items-center gap-1.5"><Radio size={15} className="text-neon" /><span className="num">{lobby.online}</span> {lobby.online === 1 ? 'player' : 'players'} online</span><span>Your rating <b className="num text-white">{p?.rating}</b></span></p>;
+
+  if (BROWSER) return <div className="card max-w-xl p-5"><h3 className="text-lg font-semibold">Live matches need the full game</h3><p className="mt-1.5 text-mute">This online version runs inside your browser, so other people cannot join it. AI Challenge plays by the same rules, with up to three rivals. To play live against friends, run the full game from its source code.</p><button className="btn mt-4" onClick={() => openPanel('home')}>Choose another mode</button></div>;
 
   if (lobby.status === 'queued') return <>{info}<div className="card grid justify-items-center gap-3 border-electric p-8 text-center"><div className="relative grid size-24 place-items-center"><span className="absolute inset-0 animate-ping rounded-full border-2 border-electric/60" /><Users size={38} className="text-electric" /></div><h3 className="text-xl font-semibold">Looking for {lobby.size! - 1 === 1 ? 'an opponent' : `${lobby.size! - 1} opponents`}</h3><p className="num text-mute">{scopeName(lobby.scope)}, {time(lobby.waited ?? 0)}</p><p className="max-w-sm text-sm text-mute">{lobby.fillAi ? 'If nobody of similar skill turns up within 25 seconds, AI rivals take the empty places.' : 'The rating range widens the longer you wait.'}</p><button className="btn ghost" disabled={busy} onClick={() => void call('lobby:leave')}>Stop looking</button></div></>;
 

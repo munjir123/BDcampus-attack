@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CloudOff, LocateFixed, Minus, Plus } from 'lucide-react';
 import { DIVISION_BN, isImmune, maxHpOf, neighborsOf, type Division, type MatchView, type University } from '@campus/shared';
 import divisionsGeo from '@geo/divisions.json';
+import { TILES } from '../lib/edition';
 import { clockNow, onBattle, select, useGame } from '../lib/store';
 import { ownerColor, TYPE_UI } from '../lib/theme';
 import { FxLayer } from './fx';
@@ -37,7 +38,7 @@ export function MapView() {
   const host = useRef<HTMLDivElement>(null), ref = useRef<Layers | null>(null);
   const [zoom, setZoom] = useState(7), [tilesDown, setTilesDown] = useState(false);
   const unis = useGame((s) => s.unis), match = useGame((s) => s.match), selected = useGame((s) => s.selected), filters = useGame((s) => s.filters);
-  const focus = useGame((s) => s.focus), tilesOn = useGame((s) => s.settings.tiles);
+  const focus = useGame((s) => s.focus), tilesOn = useGame((s) => s.settings.tiles) && TILES;
 
   // ---- create the map once
   useEffect(() => {

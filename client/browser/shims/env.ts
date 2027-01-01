@@ -1,0 +1,1 @@
+export const env = { production: false, port: 0, databaseUrl: null, dataDir: null, jwtSecret: 'browser', origins: [], cookieSecure: false, trustProxy: 0, sampleAccounts: false, adminEmail: null, adminPassword: null };

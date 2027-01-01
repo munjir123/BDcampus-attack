@@ -29,6 +29,18 @@ click → socket match:action → MatchManager → engine.applyAction → Effect
 Solo matches advance only while their player is connected. Multiplayer matches never pause; two
 minutes offline counts as leaving.
 
+## Browser edition
+
+`client/vite.browser.config.ts` builds the game with its server inside the page. The route, match, AI,
+progress and migration code is the real code from `server/src`, not a copy. Only what Node provides is
+replaced, by small files in `client/browser/shims`: Express routing, Socket.IO (one in-page connection),
+`node:crypto`, and sign-in, which becomes just a commander name. `client/browser/transport.ts` starts it
+all on PGlite and saves to IndexedDB, at most a few seconds behind. One tab at a time holds the save.
+Players can change their own save with browser tools, so its leaderboard is for fun.
+
+Server files shared this way (`server/src/{game,engine,routes}`, `sockets.ts`, `db/core.ts`, `db/seed.ts`)
+must not import Node modules other than `node:crypto`.
+
 ## Adding a university
 
 Use the dashboard or the CSV. The link network is a Gabriel graph computed from coordinates, and

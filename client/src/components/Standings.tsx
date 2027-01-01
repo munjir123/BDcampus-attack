@@ -1,4 +1,5 @@
 import { Crown, LogOut, MousePointerClick, WifiOff } from 'lucide-react';
+import { ask } from './Ask';
 import { incomeOf } from '@campus/shared';
 import { fail, forfeitMatch, openPanel, select, uniOf, useGame } from '../lib/store';
 import { fmt, ownerColor, RES_UI, TYPE_UI } from '../lib/theme';
@@ -31,7 +32,7 @@ export function Standings({ compact = false }: { compact?: boolean }) {
       </ol>
       <div className="card p-3"><div className="mb-2 font-display font-semibold">Income per minute</div><div className="num grid grid-cols-3 gap-2">{(['coins', 'energy', 'research'] as const).map((k) => { const R = RES_UI[k]; return <span key={k} className="inline-flex items-center gap-1.5"><R.icon size={15} color={R.color} aria-label={R.label} />+{fmt(inc[k])}</span>; })}</div><div className="mt-2 text-sm text-mute">Energy limit {Math.round(inc.energyCap)}</div></div>
       <p className="flex gap-2 text-sm text-mute"><MousePointerClick size={17} className="mt-0.5 shrink-0" />Pulsing campuses are within reach. Select one to attack, or one of your own to defend and upgrade it.</p>
-      {m.status === 'active' && <button className="btn ghost red sm justify-self-start" disabled={busy} onClick={() => { if (confirm('Leave this match for good? You will lose it, and your campuses become neutral. To pause a solo match instead, just go to Home.')) void run(() => forfeitMatch(m.id).catch(fail)); }}><LogOut size={15} />Give up match</button>}
+      {m.status === 'active' && <button className="btn ghost red sm justify-self-start" disabled={busy} onClick={async () => { if (await ask('Leave this match for good? You will lose it, and your campuses become neutral. To pause a solo match instead, just go to Home.', 'Give up match')) void run(() => forfeitMatch(m.id).catch(fail)); }}><LogOut size={15} />Give up match</button>}
     </div>
   );
 }
