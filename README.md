@@ -7,6 +7,8 @@ university.
 
 ## Play online
 
+**https://munjir123.github.io/BDcampus-attack/**
+
 The **browser edition** is the whole game as a static website, with no server and no account: the same
 rules, AI, campaign, missions, badges and leaderboard run inside the page, on an embedded database.
 Progress is saved in the player's own browser. It leaves out what needs a shared server: live
@@ -17,7 +19,8 @@ npm run build:browser
 ```
 
 Put the `client/dist-browser` folder on any static host over HTTPS. All paths are relative, so a
-subfolder such as GitHub Pages works. The first visit downloads about 20 MB, or about 7 MB from a host that compresses files.
+subfolder such as GitHub Pages works. The site above is served from the `gh-pages` branch: to update it,
+replace that branch's files with a new `client/dist-browser`, including an empty `.nojekyll` file. The first visit downloads about 20 MB, or about 7 MB from a host that compresses files.
 
 ## Play it in two commands
 
