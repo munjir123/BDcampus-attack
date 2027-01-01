@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "strict": true, "skipLibCheck": true,
+    "noEmit": true, "resolveJsonModule": true, "allowImportingTsExtensions": true, "noUnusedLocals": true, "types": ["vite/client"],
+    "paths": { "@campus/shared": ["../shared/src/index.ts"], "@geo/*": ["../shared/geo/*"] }
+  },
+  "include": ["src", "../shared/src", "vite.config.ts"]
+}
